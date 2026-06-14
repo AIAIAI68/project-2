@@ -1,0 +1,192 @@
+================================================================================
+ SCRIPT SUMMARY — C:\kimi\  (master index)
+ Updated 2026-06-14 (post-cleanup).  Roles + output paths read from the files.
+ Legend:  <cutoff> = earnings date (AMC) or earnings date - 1 trading day (BMO)
+          structured = ML-training folders   ·   adhoc\ = ML IGNORES it
+          FLAT = saved loose in earning1\ root (not ML data)
+
+ CHANGE LOG
+ 2026-06-14: erased 9 files (duplicates/backups/legacy). Full copies retained in
+             C:\kimi\scripts-backup\.  Deleted: girsanov-onegraph-fitall.py,
+             volga-vanna-3dimension_1.py, oi_volume_barchart_flat.py,
+             hermes.py.bak, moomoo-1-earnings_log.py.bak, moomoo-girsanov.py,
+             moomoo-girsanov-HV.py, moomoo-girsanov-folder.py,
+             moomoo-girsanov-folder-HV.py.
+================================================================================
+
+
+########  PROJECT 1  (prefix moomoo-1-)  —  earnings run-up signal tools  ########
+(CANONICAL set per CLAUDE.md Part D)
+
+SCRIPT                                       ROLE
+-------------------------------------------- -----------------------------------
+moomoo-1-earnings_demand_autoscan.py         DIRECTION — demand tracker (real
+                                             price vs CRR-tree residual + volume)
+   -> out: C:\kimi\earning1\<cutoff>\<SYMBOL>\IVandHV\  (+ <SYM>_demand_history.csv, <SYM>_VERDICT.txt)
+
+moomoo-1-volga_strike_tracker.py             MAGNITUDE — 3-day volga monitor
+                                             (also serves hermes "vanna" slot)
+   -> out: C:\kimi\earning1\<cutoff>\<SYMBOL>\volga\  (+ <SYM>_volga_history.csv)
+
+moomoo-1-volga_check.py                      ad-hoc volga viewer (one-shot)
+   -> out: C:\kimi\earning1\<SYM>_volga_<ts>.png   (FLAT)
+
+moomoo-1-bates_earnings_mispricing.py        MISPRICING — implied jump vs
+                                             historical earnings moves
+   -> out: C:\kimi\earning1\<cutoff>\<SYMBOL>\bates\  (txt + png; cache earnings_dates_cache.json)
+
+moomoo-1-girsanov.py                         SENTIMENT — IV smile + dQ/dP market
+                                             positioning (supporting signal)
+   -> out: C:\kimi\earning1\<cutoff>\<SYMBOL>\girsanov\  (png + <SYM>_girsanov_tilt.json)
+           adhoc runs -> C:\kimi\earning1\adhoc\
+
+moomoo-1-vertical_cdf_check_project1.py      CDF — implied risk-neutral survival
+                                             from call verticals (SCHEDULED)
+   -> out: C:\kimi\earning1\<cutoff>\<SYMBOL>\girsanov\  (<SYM>_<expiry>_vcdf.csv + <SYM>_vcdf_<ts>[_LABEL].txt)
+
+moomoo-1-oi_volume_barchart.py               OI + volume bar chart (REQUIRED — run
+                                             by hermes "oi_volume" slot)
+   -> out: C:\kimi\earning1\<date>\<SYMBOL>\
+
+moomoo-1-girsanov_original_vs_martingale.py  diagnostic — measure-change overlay
+   -> out: C:\kimi\earning1\adhoc\<SYM>_martingale_adhoc_<ts>.png
+
+moomoo-1-post_earnings_intelligence.py       POST-EARNINGS — 8-K + news + fair
+                                             value + option strategy report
+   -> out: C:\kimi\earning1\<folder-date>\<SYMBOL>\intel\
+
+moomoo-1-earnings_log.py                      VALIDATION — backtest harness (the
+                                             50-sample gate)
+   -> out: C:\kimi\earning1\_backtest\  (pending\ JSONs + earnings_master.csv)
+
+moomoo-1-alert.py                            3-day run-up Telegram alerts + melody
+                                             fallback (reminder only, runs nothing)
+   -> out: none (Telegram message); reads moomoo-1-watchlist.json
+
+moomoo-1-watchlist.json                      DATA — P1 earnings events
+                                             { events:[{symbol,date,session}] }
+
+moomoo-1-vcdf-schedule.bat                   LAUNCHER — runs the vCDF --loop
+                                             (11:30 AM & 3:00 PM NY, cutoff days)
+   -> out: appends C:\kimi\moomoo-1-vcdf-schedule.log ; register ONLOGON
+
+
+--- PROJECT 1 ad-hoc tools (manual use; NOT the canonical pipeline) -------------
+
+moomoo-1-demand_autoscan_adhoc.py            ad-hoc demand tracker (any expiry)
+   -> out: C:\kimi\earning1\adhoc\demand-watch\<SYM>\exp-<EXPIRY>\
+
+moomoo-1-vertical_cdf_check.py               ad-hoc CDF (sibling of _project1)
+   -> out: C:\kimi\earning1\adhoc\  (<SYM>_<expiry>_vcdf.csv)
+
+moomoo-1-theta_gamma_tracker.py              theta/gamma decay tracker
+   -> out: C:\kimi\earning1\<cutoff>\<SYMBOL>\theta_gamma\  ; --adhoc -> earning1\adhoc\
+
+moomoo-1-volga-vanna-3dimension_FULL.py      ad-hoc 3D volga/vanna + history
+   -> out: C:\kimi\earning1\adhoc\  (+ adhoc\volga3d-history\<SYM>_vv3d_history.csv)
+
+
+########  HERMES  (Project 1 auto-execution / scheduling layer)  ################
+
+SCRIPT                       ROLE
+---------------------------- ---------------------------------------------------
+hermes.py                    MAIN ORCHESTRATOR — scrape earnings, qualify symbols
+                             (mktcap/EPS/price), register, then for each symbol in
+                             its 3-day run-up run demand + volga + bates + oi_volume
+                             + girsanov
+   -> out: writes hermes_state.json + hermes_log.txt; the P1 tools it calls write
+           their own structured earning1\ folders (above)
+   NOTE: references moomoo-1-earnings_demand_autoscan_modified.py (does NOT exist)
+         — call is guarded/skipped, harmless. Dead line, can be removed.
+
+hermes_schedule.py           SCHEDULER — persistent NY-time loop firing hermes.py
+                             at 07:00 / 09:00 / 11:30(AM) / 15:30(PM) / 16:35.
+                             Has --install to register Windows tasks.
+   -> out: launches hermes.py & post_earnings_intelligence.py; console/log
+
+hermes_scraper.py            earnings-calendar scraper via debug Chrome (port 9222)
+                             tradingeconomics.com/earnings — exposes scrape()
+   -> out: feeds hermes.py (no file of its own)
+
+hermes_state.py              STATE MODULE — manages hermes_state.json (run-up
+                             tracking); imported by the other hermes parts
+   -> out: C:\kimi\hermes_state.json
+
+hermes_state.json            DATA — persistent run-up / fired-day state
+hermes_log.txt               LOG — hermes run history
+hermes_capacity_spec.md      DOC — capacity/limits spec
+
+
+########  PROJECT 2  (prefix moomoo-2-)  —  post-earnings intelligence  #########
+
+SCRIPT                       ROLE
+---------------------------- ---------------------------------------------------
+moomoo-2-earnings_intel.py   CORE ENGINE — SEC 8-K + news sentiment + 5-method
+                             fair value + TradingView signals + option strategy
+   -> out: C:\kimi\post earning report\<file>.txt  (+ _predictions.csv)
+   NOTE: TV signals read from C:\kimi\tv_signals\<SYM>_<tf>_combined.json, written
+         by moomoo_tv_webhook_server.py (NOT in C:\kimi root). Missing -> Step 2
+         (technical) reads neutral; engine still runs. Optional dependency.
+
+moomoo-2-scheduler.py        SCHEDULER — 07:30 NY pre-alert, 08:30 NY run reports,
+                             ~08:40 post-run Telegram
+   -> out: runs intel -> post earning report\ ; log: moomoo-2-scheduler.log
+
+moomoo-2-prerun_alert.py     07:30 NY pre-run Telegram checklist (open OpenD + TV)
+   -> out: none (Telegram message)
+
+moomoo-2-log_master.py       master earnings log (optional; no duplicate exists)
+   -> out: C:\kimi\post earning report\_MASTER_earnings_log.xlsx
+
+moomoo-2-data_probe.py       one-off data-availability probe (OpenD + SEC EDGAR)
+   -> out: console only (diagnostic — kept)
+
+moomoo-2-yf_diag.py          yfinance failure diagnostic
+   -> out: console only (diagnostic — kept)
+
+moomoo-2-datafix.py          thin test harness for the intel fetchers
+   -> out: console only (diagnostic — kept)
+
+moomoo-2-watchlist.json      DATA — P2 symbols for scheduled runs ({symbols:[...]})
+moomoo-2-peers.json          DATA — peer groups for comparables
+moomoo-2-telegram.json       CONFIG — shared bot_token + chat_id (P1 AND P2)
+moomoo-2-CONTEXT.md          DOC — Project 2 session notes
+moomoo-2-scheduler.log       LOG — P2 scheduler history
+
+
+########  .BAT FILES  ###########################################################
+
+cleanup_earning1.bat         maintenance — moves FLAT scratch files in earning1\
+                             to adhoc\, stray .py to _archive\. DRY RUN by
+                             default; run "cleanup_earning1.bat --go" to execute.
+moomoo-1-vcdf-schedule.bat   launches the P1 vCDF scheduler loop (see Project 1).
+
+
+########  LEGACY (kept by request — superseded, not in the pipeline)  ###########
+
+moomoo-girsanov-sentiment-dp-comparison.py        multi-symbol dQ/dP comparison chart
+   -> out: C:\kimi\earning1\<ts>-COMPARISON.png
+moomoo-girsanov-sentiment-dp-comparison_folder.py same, per-folder variant
+   -> out: C:\kimi\earning1\
+moomoo-iv-volputcall.py                            IV + vol put/call chart (flat)
+   -> out: C:\kimi\earning1\
+moomoo-iv-volputcall-folder.py                     IV + vol put/call chart (per-folder)
+   -> out: C:\kimi\earning1\<date>\<SYMBOL>\
+
+
+################################################################################
+ BACKUP — C:\kimi\scripts-backup\
+   Frozen snapshot taken 2026-06-14 BEFORE the cleanup. It still contains all
+   files, INCLUDING the 9 erased above + a copy of this summary (pre-cleanup).
+   This is intentional: it is the restore point. Same drive only — for true
+   redundancy keep a copy off the machine (cloud/USB).
+################################################################################
+
+================================================================================
+ TO RUN EACH PROJECT
+ P1 alerts   : python moomoo-1-alert.py --loop        (Task: MoomooP1Alert, ONLOGON)
+ P1 vCDF     : moomoo-1-vcdf-schedule.bat             (Task: MoomooP1vCDF, ONLOGON)
+ P1 hermes   : python hermes_schedule.py              (or hermes_schedule.py --install)
+ P2 reports  : python moomoo-2-scheduler.py           (Task: MoomooScheduler, ONLOGON)
+ Shared      : Moomoo OpenD on 127.0.0.1:11111 must be running at fire time.
+               Te

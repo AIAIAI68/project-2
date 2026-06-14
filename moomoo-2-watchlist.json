@@ -1,0 +1,4 @@
+{
+  "symbols": ["KMX", "JBL"],
+  "_note": "Add symbols here for scheduled daily runs. e.g. ['NVDA', 'AAPL', 'TSLA']"
+}

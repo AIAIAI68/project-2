@@ -1,0 +1,15 @@
+# secrets — never commit
+moomoo-2-telegram.json
+telegram.json
+*.token
+# runtime / logs / outputs
+*.log
+moomoo-2-scheduler.log
+post earning report/
+tv_signals/
+edgar_tickers_cache.json
+# backups / caches
+*.bak
+__pycache__/
+*.pyc
+*.png

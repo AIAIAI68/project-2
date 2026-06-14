@@ -1,0 +1,8 @@
+{
+  "_comment": "Peer tickers per symbol for Trading Comps (median peer P/E x EPS). Add/curate per name. 4-6 close peers gives the best read.",
+  "CASY": ["MUSA", "DG", "KR", "WMT", "TGT"],
+  "LEN":  ["DHI", "PHM", "TOL", "NVR", "KBH"],
+  "INTU": ["ADBE", "CRM", "NOW", "WDAY", "ADP"],
+  "NVDA": ["AMD", "AVGO", "QCOM", "MRVL", "INTC"],
+  "IONQ": ["RGTI", "QBTS", "LAES"]
+}
