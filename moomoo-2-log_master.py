@@ -77,6 +77,14 @@ def _move_color(premkt, close, direction):
 def _load_or_create():
     if MASTER.exists():
         wb = openpyxl.load_workbook(MASTER)
+        # 2026-11-09 GUARD: this OLD writer knows only its own 6-column schema and writes by
+        # POSITION. The live log is written by moomoo-2-earnings_prices.py (10 columns since
+        # 2026-11-09). Writing here would put values under the wrong headers - refuse.
+        _h = [c.value for c in wb.active[1]]
+        if _h != HEADERS:
+            raise SystemExit("REFUSED: %s has header %s - not this tool's schema %s. The log is "
+                             "written by moomoo-2-earnings_prices.py; nothing was changed."
+                             % (MASTER, _h, HEADERS))
         return wb, wb.active
     MASTER.parent.mkdir(parents=True, exist_ok=True)
     wb = openpyxl.Workbook()

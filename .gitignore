@@ -13,3 +13,16 @@ edgar_tickers_cache.json
 __pycache__/
 *.pyc
 *.png
+
+# Rule 0.B (operator 2026-11-03; added at the 2026-11-27 push) - never push keys, passwords or scratch scripts
+.anthropic_key
+audit-script.py
+secret_email.json
+moomoo-2-telegram.json
+_secrets/
+*.key
+.env*
+*api key*.txt
+*_key.txt
+*telegram.json
+!telegram.example.json
